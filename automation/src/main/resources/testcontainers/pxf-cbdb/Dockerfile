@@ -28,12 +28,12 @@ RUN if command -v apt-get >/dev/null 2>&1; then \
       export DEBIAN_FRONTEND=noninteractive && \
       sudo apt-get update && \
       sudo apt-get install -y --no-install-recommends \
-        curl ca-certificates git unzip maven make \
+        curl ca-certificates git unzip make \
         locales wget lsb-release openssh-server iproute2 sudo \
         openjdk-17-jdk-headless; \
     elif command -v dnf >/dev/null 2>&1; then \
       sudo dnf install -y --allowerasing --nobest \
-        curl ca-certificates wget maven unzip openssh-server iproute sudo \
+        curl ca-certificates wget unzip openssh-server iproute sudo \
         glibc-langpack-en glibc-locale-source && \
       . /etc/os-release && \
       if [ "${VERSION_ID%%.*}" -ge 10 ]; then \

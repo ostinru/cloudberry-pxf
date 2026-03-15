@@ -7,29 +7,25 @@
 
 SHELL := bash
 UNAME_S := $(shell uname -s)
-MAVEN_TEST_OPTS+= -B -e
-MAVEN_OPTS ?= -Xmx2g -Xms512m
-export MAVEN_OPTS
+GRADLEW := ../server/gradlew
 PXF_TMP_LIB := $(HOME)/automation_tmp_lib
 BASE_PATH   ?= /mnt/nfs/var/nfsshare
 USE_FDW     ?= false
 
 ifneq "$(TEST)" ""
-	MAVEN_TEST_OPTS+= -Dtest=$(TEST)
+	TEST_FILTER := --tests '$(subst \#,.,$(TEST))'
 endif
 
 ifneq "$(GROUP)" ""
-	MAVEN_TEST_OPTS+= -Dgroups=$(GROUP)
+	GRADLE_TEST_OPTS += -Dgroups=$(GROUP)
 endif
 
 EXCLUDED_GROUPS ?=
 
-MAVEN_TEST_OPTS+= -Djava.awt.headless=true -DuseFDW=$(USE_FDW) -Duser.timezone=UTC
+GRADLE_TEST_OPTS += -Djava.awt.headless=true -DuseFDW=$(USE_FDW) -Duser.timezone=UTC
 
-ifneq "$(OFFLINE)" "true"
-	MAVEN_TEST_OPTS+= -U
-else
-	MAVEN_TEST_OPTS+= -o
+ifeq "$(OFFLINE)" "true"
+	GRADLE_FLAGS += --offline
 endif
 
 # lowercase the protocol
@@ -41,16 +37,16 @@ TEMPLATES_DIR=$(PXF_HOME)/templates
 PXF_BASE_SERVERS=$(PXF_BASE)/servers
 
 ifneq "$(PROTOCOL)" ""
-	MAVEN_TEST_OPTS+= -DPROTOCOL=$(PROTOCOL)
+	GRADLE_TEST_OPTS += -DPROTOCOL=$(PROTOCOL)
 	PROTOCOL_HOME=$(PXF_BASE_SERVERS)/$(PROTOCOL)
 endif
 
 ifneq "$(ACCESS_KEY_ID)" ""
-	MAVEN_TEST_OPTS+= -DAWS_ACCESS_KEY_ID=$(ACCESS_KEY_ID)
+	GRADLE_TEST_OPTS += -DAWS_ACCESS_KEY_ID=$(ACCESS_KEY_ID)
 endif
 
 ifneq "$(SECRET_ACCESS_KEY)" ""
-	MAVEN_TEST_OPTS+= -DAWS_SECRET_ACCESS_KEY=$(SECRET_ACCESS_KEY)
+	GRADLE_TEST_OPTS += -DAWS_SECRET_ACCESS_KEY=$(SECRET_ACCESS_KEY)
 endif
 
 JDBC_HOST ?= localhost
@@ -73,22 +69,20 @@ ifeq ($(UNAME_S),Darwin)
 endif
 
 ifeq "$(PXF_TEST_KEEP_DATA)" "true"
-	MAVEN_DEBUG_OPTS+= -DPXF_TEST_KEEP_DATA=$(PXF_TEST_KEEP_DATA)
+	GRADLE_TEST_OPTS += -DPXF_TEST_KEEP_DATA=$(PXF_TEST_KEEP_DATA)
 endif
 
 # set PXF_TEST_DEBUG to true to remotely debug pxf automation test
 ifeq "$(PXF_TEST_DEBUG)" "true"
-	MAVEN_DEBUG_OPTS+= -Dmaven.surefire.debug
+	GRADLE_TEST_OPTS += --debug-jvm
 endif
 
-# disables credentials check by artifactregistry-maven-wagon plugin when run inside GCE VM.
-export NO_GCE_CHECK := true
-
-MVN=mvn
-
-.PHONY: all test
+.PHONY: all test prepare-gradle-wrapper
 
 all: test
+
+prepare-gradle-wrapper:
+	$(MAKE) -C ../server prepare-gradle-wrapper
 
 check-env:
 	@if [ -z "$(PXF_HOME)" ]; then \
@@ -118,11 +112,12 @@ symlink_pxf_jars: check-env
 		rm -rf $(PXF_TMP_LIB)/tmp; \
 	fi
 
-test: check-env clean-logs symlink_pxf_jars sync_cloud_configs sync_jdbc_config pxf_regress
-	$(MVN) $(MAVEN_TEST_OPTS) ${MAVEN_DEBUG_OPTS} -DexcludedGroups=testcontainers$${EXCLUDED_GROUPS:+,$$EXCLUDED_GROUPS} test
+test: check-env prepare-gradle-wrapper clean-logs symlink_pxf_jars sync_cloud_configs sync_jdbc_config pxf_regress
+	$(GRADLEW) $(GRADLE_FLAGS) test $(GRADLE_TEST_OPTS) $(TEST_FILTER) \
+		-Dpxf.lib="$(PXF_TMP_LIB)" -DexcludedGroups=testcontainers$${EXCLUDED_GROUPS:+,$$EXCLUDED_GROUPS}
 
-clean: clean-logs
-	$(MVN) $(MAVEN_TEST_OPTS) clean
+clean: clean-logs prepare-gradle-wrapper
+	$(GRADLEW) $(GRADLE_FLAGS) clean
 	@rm -rf $(PXF_TMP_LIB)
 
 clean-logs:
@@ -132,8 +127,8 @@ clean-logs:
 	@find sqlrepo -type d -name "output" -exec rm -rf {} +
 	@find sqlrepo -type f -name "*segment_logs" -exec rm -rf {} +
 
-dev: symlink_pxf_jars
-	$(MVN) $(MAVEN_TEST_OPTS) package -DskipTests=true
+dev: prepare-gradle-wrapper symlink_pxf_jars
+	$(GRADLEW) $(GRADLE_FLAGS) -Dpxf.lib="$(PXF_TMP_LIB)" testClasses jar
 
 sync_jdbc_config:
 	@mkdir -p $(PXF_BASE_SERVERS)/database
@@ -236,13 +231,11 @@ endif
 #   make test-tc TC_GROUP=pxf-s3          => run S3 Select + CloudAccess tests (RustFS sidecar)
 #   make test-tc DISTRO=rocky9            => run with Rocky Linux 9 base image
 .PHONY: test-tc
-test-tc: check-env symlink_pxf_jars pxf_regress
-	$(MVN) -B -e -Djava.awt.headless=true -Duser.timezone=UTC \
-		-DuseFDW=$(USE_FDW) \
+test-tc: check-env prepare-gradle-wrapper symlink_pxf_jars pxf_regress
+	$(GRADLEW) $(GRADLE_FLAGS) test $(GRADLE_TEST_OPTS) $(TEST_FILTER) \
+		-Dpxf.lib="$(PXF_TMP_LIB)" \
 		-Dpxf.test.distro=$(or $(DISTRO),$(PXF_TEST_DISTRO),ubuntu) \
-		-Dgroups=$(or $(TC_GROUP),testcontainers) \
-		-DexcludedGroups= \
-		test
+		-Dgroups=$(or $(TC_GROUP),testcontainers)
 
 .PHONY: pxf_regress
 pxf_regress:

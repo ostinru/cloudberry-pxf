@@ -39,12 +39,12 @@ export GPHOME=/usr/local/cloudberry-db
 source /usr/local/cloudberry-db/cloudberry-env.sh
 export PATH=$GPHOME/bin:$PATH
 
-# Install Java 17 JDK and Maven
+# Install Java 17 JDK
 if command -v apt-get >/dev/null 2>&1; then
   retry sudo apt update
-  retry sudo apt install -y openjdk-17-jdk maven
+  retry sudo apt install -y openjdk-17-jdk
 elif command -v dnf >/dev/null 2>&1; then
-  retry sudo dnf install -y --nobest java-17-openjdk-devel maven
+  retry sudo dnf install -y --nobest java-17-openjdk-devel
 fi
 
 cd /home/gpadmin/workspace/cloudberry-pxf

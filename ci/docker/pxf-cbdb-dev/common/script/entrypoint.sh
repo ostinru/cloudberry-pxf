@@ -59,7 +59,7 @@ setup_locale_and_packages() {
   log "install base packages and locales"
   if [ "$OS_FAMILY" = "deb" ]; then
     retry sudo apt-get update
-    retry sudo apt-get install -y wget lsb-release locales maven unzip openssh-server iproute2 sudo \
+    retry sudo apt-get install -y wget lsb-release locales unzip openssh-server iproute2 sudo \
       openjdk-17-jre-headless openjdk-8-jre-headless
     sudo locale-gen en_US.UTF-8 ru_RU.CP1251 ru_RU.UTF-8
     sudo update-locale LANG=en_US.UTF-8
@@ -76,7 +76,7 @@ setup_locale_and_packages() {
       fi
     fi
     # shellcheck disable=SC2086 # word splitting is intended for the package list
-    retry sudo dnf install -y --nobest wget maven unzip openssh-server iproute sudo \
+    retry sudo dnf install -y --nobest wget unzip openssh-server iproute sudo \
       $rpm_jdk_pkgs \
       glibc-langpack-en glibc-locale-source
     sudo localedef -c -i en_US -f UTF-8 en_US.UTF-8 || true

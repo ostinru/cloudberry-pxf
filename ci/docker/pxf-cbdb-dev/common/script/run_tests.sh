@@ -70,7 +70,7 @@ export HBASE_CONF_DIR=${HBASE_CONF_DIR:-${HBASE_HOME}/conf}
 export HDFS_URI=${HDFS_URI:-hdfs://localhost:8020}
 export HADOOP_OPTS="-Dfs.defaultFS=${HDFS_URI} ${HADOOP_OPTS:-}"
 export HADOOP_CLIENT_OPTS="${HADOOP_OPTS}"
-export MAVEN_OPTS="-Dfs.defaultFS=${HDFS_URI} ${MAVEN_OPTS:-}"
+export GRADLE_OPTS="-Dfs.defaultFS=${HDFS_URI} ${GRADLE_OPTS:-}"
 
 # Force Hive endpoints to localhost unless explicitly overridden (default sut points to cdw)
 export HIVE_HOST=${HIVE_HOST:-localhost}
@@ -339,7 +339,7 @@ ensure_gpupgrade_helpers() {
   export PXF_HOME=${PXF_HOME:-/usr/local/pxf}
   export PXF_BASE=${PXF_BASE:-/home/gpadmin/pxf-base}
   export GPHOME=${GPHOME:-/usr/local/cloudberry-db}
-  # Provide wrappers so mvn child processes see the binaries on PATH
+  # Provide wrappers so build child processes see the binaries on PATH
   for helper in pxf-pre-gpupgrade pxf-post-gpupgrade; do
     if [ ! -x "/usr/local/bin/${helper}" ]; then
       cat <<EOF | sudo tee "/usr/local/bin/${helper}" >/dev/null
@@ -371,7 +371,7 @@ ensure_testplugin_jar() {
   export PXF_HOME=${PXF_HOME:-/usr/local/pxf}
   if [ ! -f "${PXF_BASE}/lib/pxf-automation-test.jar" ]; then
     pushd "${REPO_ROOT}/automation" >/dev/null
-    mvn -q -DskipTests test-compile
+    make dev
     jar cf "${PXF_BASE}/lib/pxf-automation-test.jar" -C target/classes org/apache/cloudberry/pxf/automation/testplugin
     popd >/dev/null
     JAVA_HOME="${JAVA_BUILD}" "${PXF_HOME}/bin/pxf" restart >/dev/null || true
