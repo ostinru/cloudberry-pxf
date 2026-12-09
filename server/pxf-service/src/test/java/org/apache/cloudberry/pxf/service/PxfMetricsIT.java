@@ -6,12 +6,12 @@ import org.apache.cloudberry.pxf.service.controller.ReadService;
 import org.apache.cloudberry.pxf.service.controller.WriteService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.mockito.Mock;
+import org.mockito.Mockito;
 import org.mockito.stubbing.Answer;
-import org.springframework.boot.test.autoconfigure.actuate.observability.AutoConfigureObservability;
+import org.springframework.boot.micrometer.metrics.test.autoconfigure.AutoConfigureMetrics;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.reactive.server.WebTestClient;
 import org.springframework.util.MultiValueMap;
 
@@ -26,23 +26,22 @@ import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.when;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, classes = PxfServiceApplication.class)
-@AutoConfigureObservability
+@AutoConfigureMetrics
 public class PxfMetricsIT {
 
     @LocalServerPort
     private int port;
 
-    @MockBean
+    @MockitoBean
     private RequestParser<MultiValueMap<String, String>> mockParser;
 
-    @MockBean
+    @MockitoBean
     private ReadService readService;
 
-    @MockBean
+    @MockitoBean
     private WriteService mockWriteService;
 
-    @Mock
-    private RequestContext mockContext;
+    private final RequestContext mockContext = Mockito.mock(RequestContext.class);
 
     private WebTestClient client;
 
