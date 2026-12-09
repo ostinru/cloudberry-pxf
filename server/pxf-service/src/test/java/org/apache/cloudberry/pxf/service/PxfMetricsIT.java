@@ -108,6 +108,10 @@ public class PxfMetricsIT {
                 .exchange().expectStatus().isOk().expectBody()
                 .json("{\"status\":\"UP\",\"groups\":[\"liveness\",\"readiness\"]}");
 
+        client.get().uri("/actuator/metrics/http.server.requests.active")
+                .exchange().expectStatus().isOk().expectBody()
+                .jsonPath("$.name").isEqualTo("http.server.requests.active");
+
         // assert prometheus endpoint reflects the metric as well
         String prometheusResponse = client.get().uri("/actuator/prometheus")
                 .exchange()
