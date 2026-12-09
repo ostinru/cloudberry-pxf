@@ -19,7 +19,9 @@ dependencies {
 
     api("org.apache.hadoop:hadoop-common")                           { transitive = false }
     api("org.springframework.boot:spring-boot-starter")
-    api('org.springframework.boot:spring-boot-starter-web')
+    api('org.springframework.boot:spring-boot-starter-webmvc')
+    // PXF plugins and Hadoop still use the Jackson 2 API alongside Spring MVC's Jackson 3.
+    api('com.fasterxml.jackson.core:jackson-databind')
 
     /*******************************
      * Compile Only Dependencies

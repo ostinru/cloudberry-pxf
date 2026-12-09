@@ -25,8 +25,10 @@ import org.apache.cloudberry.pxf.service.activity.ActiveRequestInfo;
 import org.apache.cloudberry.pxf.service.activity.ActiveRequestRegistry;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.boot.web.server.autoconfigure.ServerProperties;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 import java.util.Collections;
@@ -37,16 +39,17 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+@EnableConfigurationProperties(ServerProperties.class)
 @WebMvcTest(PxfStatActivityResource.class)
 public class PxfStatActivityResourceIT {
 
     @Autowired
     private MockMvc mvc;
 
-    @MockBean
+    @MockitoBean
     private ActiveRequestRegistry mockRegistry;
 
-    @MockBean
+    @MockitoBean
     private HttpHeaderDecoder mockHttpHeaderDecoder;
 
     private static ActiveRequestInfo sampleInfo(int segmentId, String xid) {
