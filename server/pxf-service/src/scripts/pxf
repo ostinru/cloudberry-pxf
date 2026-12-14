@@ -151,9 +151,14 @@ function waitForSpringBoot() {
 function checkWebapp() {
     waitForSpringBoot "$1" "$2" || return 1
 
-    curlResponse=$($curl "${curl_opts[@]}" -s "http://localhost:${PXF_PORT}/actuator/health")
-
-    [[ $curlResponse == {\"status\":\"UP\"* ]] || fail "PXF is inaccessible. Check logs ($PXF_LOGDIR) for more information"
+    # Actuator can list groups before status. Match UP in the root object,
+    # never a nested component's status, and reject failed HTTP requests.
+    local curlResponse
+    local upPattern='^[[:space:]]*\{([^{}]*,)?[[:space:]]*"status"[[:space:]]*:[[:space:]]*"UP"[[:space:]]*[,}]'
+    if ! curlResponse=$("$curl" "${curl_opts[@]}" -fs "http://localhost:${PXF_PORT}/actuator/health") ||
+            [[ ! $curlResponse =~ $upPattern ]]; then
+        fail "PXF is inaccessible. Check logs ($PXF_LOGDIR) for more information"
+    fi
     return 0
 }
 
