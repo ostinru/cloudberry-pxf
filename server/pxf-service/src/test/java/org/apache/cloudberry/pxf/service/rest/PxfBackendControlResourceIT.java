@@ -23,8 +23,10 @@ import org.apache.cloudberry.pxf.service.HttpHeaderDecoder;
 import org.apache.cloudberry.pxf.service.activity.ActiveRequestRegistry;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.boot.web.server.autoconfigure.ServerProperties;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 import static org.mockito.ArgumentMatchers.eq;
@@ -34,17 +36,18 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+@EnableConfigurationProperties(ServerProperties.class)
 @WebMvcTest(PxfBackendControlResource.class)
 public class PxfBackendControlResourceIT {
 
     @Autowired
     private MockMvc mvc;
 
-    @MockBean
+    @MockitoBean
     private ActiveRequestRegistry mockRegistry;
 
     // required by web-layer beans pulled into the @WebMvcTest slice
-    @MockBean
+    @MockitoBean
     private HttpHeaderDecoder mockHttpHeaderDecoder;
 
     @Test

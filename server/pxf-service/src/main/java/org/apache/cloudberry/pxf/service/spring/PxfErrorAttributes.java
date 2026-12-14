@@ -1,20 +1,20 @@
 package org.apache.cloudberry.pxf.service.spring;
 
-import org.apache.commons.lang.StringUtils;
+import jakarta.servlet.ServletException;
 import org.apache.cloudberry.pxf.api.configuration.PxfServerProperties;
 import org.apache.cloudberry.pxf.api.error.PxfRuntimeException;
+import org.apache.commons.lang.StringUtils;
 import org.springframework.beans.factory.BeanCreationException;
-import org.springframework.boot.autoconfigure.web.ServerProperties;
 import org.springframework.boot.web.error.ErrorAttributeOptions;
-import org.springframework.boot.web.servlet.error.DefaultErrorAttributes;
-import org.springframework.boot.web.servlet.error.ErrorAttributes;
+import org.springframework.boot.web.server.autoconfigure.ServerProperties;
+import org.springframework.boot.webmvc.error.DefaultErrorAttributes;
+import org.springframework.boot.webmvc.error.ErrorAttributes;
 import org.springframework.stereotype.Component;
 import org.springframework.validation.BindingResult;
 import org.springframework.validation.ObjectError;
 import org.springframework.web.bind.annotation.ResponseBody;
 import org.springframework.web.context.request.WebRequest;
 import org.springframework.web.servlet.ModelAndView;
-import org.springframework.web.util.NestedServletException;
 
 import java.net.InetAddress;
 import java.net.UnknownHostException;
@@ -108,7 +108,7 @@ public class PxfErrorAttributes extends DefaultErrorAttributes {
     /**
      * Get the exception to report. If there is a PxfRuntimeException as the
      * cause, report it. Otherwise bubble up exceptions that are of type
-     * {@link BeanCreationException} or {@link NestedServletException}
+     * {@link BeanCreationException} or {@link ServletException}
      *
      * @param exception the original exception
      * @return the exception to report
@@ -127,7 +127,7 @@ public class PxfErrorAttributes extends DefaultErrorAttributes {
             }
 
             if (exception instanceof BeanCreationException ||
-                    exception instanceof NestedServletException) {
+                    exception instanceof ServletException) {
                 // Unwrap exception
                 exceptionToReport = exception.getCause();
             }
