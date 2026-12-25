@@ -373,8 +373,15 @@ private static void printResults(result) {
             '\n' + '└' + ('-' * repeatLength) + '┘')
 }
 
+// The pxf script uses the local CLI for both startup and status checks.
+task buildCli(type: Exec) {
+    workingDir '../cli'
+    commandLine 'make', 'build', "PXF_VERSION=${project.version}"
+}
+
 task stage(type: Copy) {
     description "Build PXF server and stage resulting artifacts for packaging."
+    dependsOn buildCli
     dependsOn ":pxf-service:bootJar"
     dependsOn ":pxf-hbase-lib:jar"
 
@@ -384,6 +391,7 @@ task stage(type: Copy) {
         into 'application'
         rename 'pxf-service-(.+)', 'pxf-app-$1'
     }
+    from('../cli/build/pxf-cli') { into 'bin' }
     from('pxf-service/src/scripts/') {
         include 'pxf'
         include 'kill-pxf.sh'

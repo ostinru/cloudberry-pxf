@@ -151,7 +151,10 @@ install: stage
 install-server: stage-notest
 
 install install-server:
-	$(MAKE) -C ../cli install
+	@if [ -z "$(PXF_HOME)" ]; then \
+		echo "ERROR: PXF_HOME is not set"; exit 2; \
+	fi
+	mkdir -p "$(PXF_HOME)"
 	cp -R build/stage/* "$(PXF_HOME)"
 
 .PHONY: version

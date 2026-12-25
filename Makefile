@@ -23,7 +23,7 @@ default: all
 
 .PHONY: all extensions external-table fdw cli server install install-server stage tar rpm rpm-tar deb deb-tar clean test it help
 
-all: extensions cli server
+all: extensions server
 	@echo "===> PXF compilation is complete <==="
 
 extensions: external-table fdw
@@ -94,7 +94,7 @@ ifeq ($(SKIP_FDW_PACKAGE_REASON),)
 else
 	@echo "Skipping staging FDW extension because $(SKIP_FDW_PACKAGE_REASON)"
 endif
-	make -C cli stage  
+	make -C cli test
 	make -C server stage
 ifneq ($(SKIP_EXTERNAL_TABLE_PACKAGE_REASON),)
 	@echo "Skipping staging external-table extension because $(SKIP_EXTERNAL_TABLE_PACKAGE_REASON)"
@@ -113,7 +113,6 @@ endif
 	if [[ -z "$${SKIP_FDW_PACKAGE_REASON:-}" ]]; then \
 		cp -a fdw/build/stage/* build/stage/$${PXF_PACKAGE_NAME} ;\
 	fi ;\
-	cp -a cli/build/stage/* build/stage/$${PXF_PACKAGE_NAME} ;\
 	cp -a server/build/stage/* build/stage/$${PXF_PACKAGE_NAME} ;\
 	echo $$(git rev-parse --verify HEAD) > build/stage/$${PXF_PACKAGE_NAME}/commit.sha ;\
 	cp package/install_binary build/stage/$${PXF_PACKAGE_NAME}/install_component ;\
@@ -185,7 +184,6 @@ deb: stage
 	if [[ -z "$${SKIP_FDW_PACKAGE_REASON:-}" ]] && [[ -d fdw/build/stage ]]; then \
 		cp -a fdw/build/stage/* build/debbuild/usr/local/cloudberry-pxf/ ;\
 	fi ;\
-	cp -a cli/build/stage/* build/debbuild/usr/local/cloudberry-pxf ;\
 	cp -a server/build/stage/* build/debbuild/usr/local/cloudberry-pxf ;\
 	echo $$(git rev-parse --verify HEAD) > build/debbuild/usr/local/cloudberry-pxf/commit.sha ;\
 	mkdir build/debbuild/DEBIAN ;\
