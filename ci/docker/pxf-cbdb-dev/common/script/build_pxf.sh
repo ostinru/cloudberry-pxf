@@ -88,7 +88,6 @@ sudo chown -R gpadmin:gpadmin "$PXF_HOME"
 # Build and Install PXF
 make -C external-table install
 make -C fdw install
-make -C cli install
 make -C server install-server
 
 # Set up PXF environment

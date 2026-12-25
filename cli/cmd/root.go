@@ -3,8 +3,6 @@ package cmd
 import (
 	"os"
 
-	"github.com/apache/cloudberry-go-libs/gplog"
-
 	"github.com/spf13/cobra"
 )
 
@@ -25,12 +23,6 @@ func Execute() {
 }
 
 func init() {
-	// InitializeLogging must be called before we attempt to log with gplog.
-	gplog.InitializeLogging("pxf_cli", "")
-	gplog.SetLogPrefixFunc(func(s string) string {
-		return ""
-	})
-
 	rootCmd.SetHelpCommand(&cobra.Command{
 		Use:    "no-help",
 		Hidden: true,
@@ -38,7 +30,8 @@ func init() {
 	rootCmd.SetVersionTemplate(`{{printf "PXF version %s" .Version}}
 `)
 	rootCmd.SetUsageTemplate(`Usage: pxf cluster <command>
-       pxf cluster {-h | --help}{{if .HasAvailableSubCommands}}
+       pxf cluster {-h | --help}{{if not .HasParent}}
+       pxf-cli host status [flags]{{end}}{{if .HasAvailableSubCommands}}
 
 List of Commands:{{range .Commands}}{{if (or .IsAvailableCommand (eq .Name "help"))}}
   {{rpad .Name .NamePadding }} {{.Short}}{{end}}{{end}}{{end}}{{if .HasAvailableLocalFlags}}

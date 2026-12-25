@@ -168,7 +168,7 @@ Note: Local development with PXF requires a running Cloudberry cluster.
 Once the desired changes have been made, there are 2 options to re-install PXF:
 
 1. Run `make -sj4 install` to re-install and run tests
-2. Run `make -sj4 install-server` to only re-install the PXF server without running unit tests.
+2. Run `make -sj4 install-server` to re-install the PXF server and CLI without running unit tests.
 
 After PXF has been re-installed, you can restart the PXF instance using:
 ```bash
