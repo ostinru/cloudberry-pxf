@@ -31,12 +31,8 @@ func init() {
 	hostCmd := &cobra.Command{
 		Use:   "host",
 		Short: "Manage PXF on the local host",
+		RunE:  showGroupHelp,
 	}
-	hostCmd.SetUsageTemplate(`Usage: pxf-cli host status [flags]
-{{if .HasAvailableLocalFlags}}
-Flags:
-{{.LocalFlags.FlagUsages | trimTrailingWhitespaces}}{{end}}
-`)
 	hostCmd.AddCommand(newHostStatusCommand())
 	rootCmd.AddCommand(hostCmd)
 }

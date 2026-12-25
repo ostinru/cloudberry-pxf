@@ -27,6 +27,8 @@ import (
 	"time"
 )
 
+const maxHealthResponseSize = 1 << 20 // 1 MiB
+
 var (
 	ErrDown         = errors.New("PXF is down - the application is not running")
 	ErrInaccessible = errors.New("PXF is inaccessible")
@@ -41,14 +43,15 @@ func Status(ctx context.Context, port, attempts int, onRetry func(int)) error {
 	}
 
 	for attempt := 1; attempt <= attempts; attempt++ {
-		if isPXF(ctx, client, url) {
+		err := probe(ctx, client, url)
+		if err == nil {
 			return checkHealth(ctx, client, url)
 		}
 		if ctx.Err() != nil {
 			return ctx.Err()
 		}
 		if attempt == attempts {
-			break
+			return fmt.Errorf("%w: %w", ErrDown, err)
 		}
 		if onRetry != nil {
 			onRetry(attempt)
@@ -62,20 +65,23 @@ func Status(ctx context.Context, port, attempts int, onRetry func(int)) error {
 	return ErrDown
 }
 
-func isPXF(ctx context.Context, client *http.Client, url string) bool {
+func probe(ctx context.Context, client *http.Client, url string) error {
 	ctx, cancel := context.WithTimeout(ctx, time.Second)
 	defer cancel()
 	req, err := http.NewRequestWithContext(ctx, http.MethodHead, url, nil)
 	if err != nil {
-		return false
+		return err
 	}
 	resp, err := client.Do(req)
 	if err != nil {
-		return false
+		return err
 	}
 	defer resp.Body.Close()
 	// The root path can return 404 even when Spring Boot is running.
-	return resp.Header.Get("Server") == "PXF Server"
+	if resp.Header.Get("Server") != "PXF Server" {
+		return errors.New("expected the PXF Server header")
+	}
+	return nil
 }
 
 func checkHealth(ctx context.Context, client *http.Client, url string) error {
@@ -88,19 +94,34 @@ func checkHealth(ctx context.Context, client *http.Client, url string) error {
 		if ctx.Err() != nil {
 			return ctx.Err()
 		}
-		return ErrInaccessible
+		return fmt.Errorf("%w: %w", ErrInaccessible, err)
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return ErrInaccessible
+		return fmt.Errorf("%w: health endpoint returned HTTP %d", ErrInaccessible, resp.StatusCode)
 	}
 
 	var health struct {
 		Status string `json:"status"`
 	}
-	body, err := io.ReadAll(http.MaxBytesReader(nil, resp.Body, 1<<20))
-	if err != nil || json.Unmarshal(body, &health) != nil || health.Status != "UP" {
-		return ErrInaccessible
+	body, err := io.ReadAll(io.LimitReader(resp.Body, maxHealthResponseSize+1))
+	if err != nil {
+		return fmt.Errorf("%w: reading health response: %w", ErrInaccessible, err)
 	}
-	return nil
+	if len(body) > maxHealthResponseSize {
+		return fmt.Errorf("%w: health response exceeds %d bytes", ErrInaccessible, maxHealthResponseSize)
+	}
+	if json.Unmarshal(body, &health) != nil {
+		return fmt.Errorf("%w: invalid health response JSON", ErrInaccessible)
+	}
+	switch health.Status {
+	case "UP":
+		return nil
+	case "":
+		return fmt.Errorf("%w: health response is missing status", ErrInaccessible)
+	case "DOWN", "UNKNOWN", "OUT_OF_SERVICE":
+		return fmt.Errorf("%w: health status is %s", ErrInaccessible, health.Status)
+	default:
+		return fmt.Errorf("%w: unrecognized health status", ErrInaccessible)
+	}
 }

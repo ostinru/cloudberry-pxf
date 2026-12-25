@@ -25,6 +25,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"slices"
+	"strings"
 	"sync/atomic"
 	"testing"
 )
@@ -38,21 +39,25 @@ func serve(t *testing.T, handler http.HandlerFunc) int {
 
 func TestStatus(t *testing.T) {
 	for _, tc := range []struct {
-		name    string
-		code    int
-		body    string
-		healthy bool
+		name      string
+		code      int
+		body      string
+		wantError string
 	}{
-		{"status first", 200, `{"status":"UP","groups":["liveness","readiness"]}`, true},
-		{"groups first", 200, `{"groups":["liveness","readiness"],"status":"UP"}`, true},
-		{"whitespace", 200, `{ "status" : "UP" }`, true},
-		{"components first", 200, `{"components":{"disk":{"status":"DOWN"}},"status":"UP"}`, true},
-		{"missing status", 200, `{"components":{"disk":{"status":"UP"}}}`, false},
-		{"malformed", 200, `{"status":"UP"}garbage`, false},
-		{"unknown", 200, `{"status":"UNKNOWN"}`, false},
-		{"nested up", 200, `{"status":"DOWN","components":{"disk":{"status":"UP"}}}`, false},
-		{"redirect", 302, `{"status":"UP"}`, false},
-		{"failed request", 503, `{"status":"UP"}`, false},
+		{"status first", 200, `{"status":"UP","groups":["liveness","readiness"]}`, ""},
+		{"groups first", 200, `{"groups":["liveness","readiness"],"status":"UP"}`, ""},
+		{"whitespace", 200, `{ "status" : "UP" }`, ""},
+		{"components first", 200, `{"components":{"disk":{"status":"DOWN"}},"status":"UP"}`, ""},
+		{"missing status", 200, `{"components":{"disk":{"status":"UP"}}}`, "missing status"},
+		{"malformed", 200, `{"status":"UP"}garbage`, "invalid health response JSON"},
+		{"unknown", 200, `{"status":"UNKNOWN"}`, "health status is UNKNOWN"},
+		{"nested up", 200, `{"status":"DOWN","components":{"disk":{"status":"UP"}}}`, "health status is DOWN"},
+		{"out of service", 200, `{"status":"OUT_OF_SERVICE"}`, "health status is OUT_OF_SERVICE"},
+		{"custom status", 200, `{"status":"private details"}`, "unrecognized health status"},
+		{"not found", 404, "private details", "HTTP 404"},
+		{"oversized", 200, strings.Repeat("x", maxHealthResponseSize+1), "health response exceeds"},
+		{"redirect", 302, `{"status":"UP"}`, "HTTP 302"},
+		{"failed request", 503, `{"status":"UP"}`, "HTTP 503"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			var probes, checks atomic.Int32
@@ -75,8 +80,15 @@ func TestStatus(t *testing.T) {
 				}
 			})
 			err := Status(t.Context(), port, 3, nil)
-			if tc.healthy && err != nil || !tc.healthy && !errors.Is(err, ErrInaccessible) {
-				t.Fatalf("Status returned %v, want healthy=%v", err, tc.healthy)
+			if tc.wantError == "" {
+				if err != nil {
+					t.Fatal(err)
+				}
+			} else if !errors.Is(err, ErrInaccessible) || !strings.Contains(err.Error(), tc.wantError) {
+				t.Fatalf("Status returned %v, want ErrInaccessible with %q", err, tc.wantError)
+			}
+			if err != nil && strings.Contains(err.Error(), "private details") {
+				t.Errorf("error exposed the health response: %v", err)
 			}
 			if probes.Load() != 1 || checks.Load() != 1 {
 				t.Fatalf("got %d probes and %d health checks, want one of each", probes.Load(), checks.Load())
@@ -114,7 +126,7 @@ func TestStatusDown(t *testing.T) {
 		}
 	})
 	err := Status(t.Context(), port, 1, func(int) { t.Error("unexpected retry") })
-	if !errors.Is(err, ErrDown) {
+	if !errors.Is(err, ErrDown) || !strings.Contains(err.Error(), "PXF Server header") {
 		t.Fatalf("Status returned %v, want ErrDown", err)
 	}
 }
