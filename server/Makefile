@@ -146,20 +146,12 @@ distclean maintainer-clean: clean
 doc: prepare-gradle-wrapper
 	./gradlew $(PXF_GRADLE_PROPERTIES) aggregateJavadoc
 
-.PHONY: install
+.PHONY: install install-server
 install: stage
-	@if [ -z "$(PXF_HOME)" ]; then \
-		echo "ERROR: PXF_HOME is not set"; exit 2; \
-	fi
-	mkdir -p "$(PXF_HOME)"
-	cp -R build/stage/* "$(PXF_HOME)"
-
-.PHONY: install-server
 install-server: stage-notest
-	@if [ -z "$(PXF_HOME)" ]; then \
-		echo "ERROR: PXF_HOME is not set"; exit 2; \
-	fi
-	mkdir -p "$(PXF_HOME)"
+
+install install-server:
+	$(MAKE) -C ../cli install
 	cp -R build/stage/* "$(PXF_HOME)"
 
 .PHONY: version
