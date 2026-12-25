@@ -118,6 +118,14 @@ function failWithHint() {
     exit 1
 }
 
+#
+# checkWebapp checks if PXF is up for $1 attempts and then
+# verifies PXF webapp is functional
+#
+function checkWebapp() {
+    "${parent_script_dir}/bin/pxf-cli" host status --port "$PXF_PORT" --attempts "$1" --verbose-after "$2"
+}
+
 # determines whether the application is running
 function isRunning() {
     ps -o pid,command -p "$1" | grep 'pxf-app' &> /dev/null
@@ -141,6 +149,17 @@ function copyConfigurationFilesToPxfBase() {
     cp -Lv "${PXF_HOME}/conf/pxf-env.sh"                 "${PXF_BASE}/conf"
     cp -Lv "${PXF_HOME}/conf/pxf-log4j2.xml"             "${PXF_BASE}/conf"
     cp -Lv "${PXF_HOME}/conf/pxf-profiles.xml"           "${PXF_BASE}/conf"
+}
+
+function validate_system() {
+    # validate curl
+    if ! curl=$(command -v curl); then
+        fail 'curl is not installed, please install'
+    fi
+    # PXF's actuator endpoints are always local to this host, so never route the
+    # probes through an HTTP proxy. Without this, an http_proxy set in the
+    # environment makes start/status/stop misreport a healthy PXF as down.
+    curl_opts=(--noproxy '*')
 }
 
 function printUsage() {
@@ -312,6 +331,9 @@ function doMigrate() {
 # doStart handles start commands
 # command is executed as the current user
 #
+# after start, uses checkWebapp to verify the PXF webapp was loaded
+# successfully
+#
 function doStart() {
     checkJavaHome
     warnUserEnvScript
@@ -362,8 +384,7 @@ function do_start() {
     echo "$pid" > "$pid_file"
 
     [[ -z $pid ]] && fail "Failed to start PXF"
-    echoYellow 'Checking if PXF is up and running...'
-    "$pxf_cli" host status --port "$PXF_PORT" --attempts 300 --verbose-after 10 || return 1
+    checkWebapp 300 10 || return 1
     echoGreen "PXF started [pid=$pid]. Listening on port $PXF_PORT";
 }
 
@@ -375,8 +396,6 @@ function do_start() {
 # the JVM
 #
 function doStop() {
-    local curl
-    curl=$(command -v curl) || fail 'curl is not installed, please install'
     checkJavaHome
     warnUserEnvScript
 
@@ -389,7 +408,7 @@ function doStop() {
     echoYellow "Stopping PXF [pid=$pid]..."
 
     # first try endpoint (assume it might be disabled)
-    if "$curl" --noproxy '*' --max-time 5 --silent -X POST "localhost:$PXF_PORT/actuator/shutdown" | grep "Shutting down, bye..." > /dev/null; then
+    if $curl "${curl_opts[@]}" --max-time 5 --silent -X POST "localhost:$PXF_PORT/actuator/shutdown" | grep "Shutting down, bye..." > /dev/null; then
         for i in $(seq 1 $STOP_WAIT_TIME); do
             if isRunning "$pid"; then
                 sleep 1
@@ -423,8 +442,7 @@ function do_stop() {
 function doStatus() {
     checkJavaHome
     warnUserEnvScript
-    echoYellow 'Checking if PXF is up and running...'
-    "$pxf_cli" host status --port "$PXF_PORT" || return 1
+    checkWebapp 1 0 || return 1
     echoGreen "PXF is listening on port $PXF_PORT"
     return 0
 }
@@ -444,7 +462,7 @@ function doCluster() {
     if [[ ${cmd} != init ]] && [[ ${cmd} != prepare ]]; then
         warnUserEnvScript
     fi
-    "$pxf_cli" "$@"
+    "${parent_script_dir}/bin/pxf-cli" "$@"
 }
 
 function warnUserEnvScript() {
@@ -457,12 +475,7 @@ pxf_script_command=$1
 silent=false
 
 validate_user
-pxf_cli="${parent_script_dir}/bin/pxf-cli"
-case $pxf_script_command in
-    start|restart|status|cluster|version|--version|-v)
-        [[ -x "$pxf_cli" ]] || fail "Cannot execute $pxf_cli"
-        ;;
-esac
+validate_system
 
 case $pxf_script_command in
     'init')
@@ -498,7 +511,7 @@ case $pxf_script_command in
         doHelp
         ;;
     'version' | '--version' | '-v')
-        "$pxf_cli" --version
+        "${parent_script_dir}/bin/pxf-cli" --version
         ;;
     'cluster')
         doCluster "$@"
