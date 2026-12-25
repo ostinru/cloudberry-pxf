@@ -95,8 +95,6 @@ Sample output:
 {"groups":["liveness","readiness"],"status":"UP"}
 ```
 
-When monitoring PXF from a script, check for an HTTP 2xx response and parse the top-level `status` field. A healthy service reports `UP`. The order of JSON fields can change between releases.
-
 ### Examining PXF Metrics
 
 PXF exposes JVM, extended Tomcat, and system metrics via its integration with Spring Boot. Refer to [Supported Metrics](https://docs.spring.io/spring-boot/docs/current/reference/html/production-ready-features.html#production-ready-metrics-meter) in the Spring Boot documentation for more information about these metrics.
