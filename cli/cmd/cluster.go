@@ -55,6 +55,10 @@ var (
 )
 
 func init() {
+	clusterCmd.PersistentPreRun = func(*cobra.Command, []string) {
+		gplog.InitializeLogging("pxf_cli", "")
+		gplog.SetLogPrefixFunc(func(string) string { return "" })
+	}
 	rootCmd.AddCommand(clusterCmd)
 	clusterCmd.AddCommand(initCmd)
 	clusterCmd.AddCommand(startCmd)

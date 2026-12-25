@@ -1,6 +1,7 @@
 include common.mk
 
-PXF_MODULES = external-table fdw cli server
+# The server install target also installs the CLI used by pxf start and status.
+PXF_MODULES = external-table fdw server
 export PXF_MODULES
 
 PXF_VERSION ?= $(shell cat version)
@@ -219,7 +220,7 @@ help:
 	@echo	'  - clean - clean up external-table, fdw, CLI and server binaries'
 	@echo	'  - test - runs tests for Go CLI and server'
 	@echo	'  - install - install external table and foreign data wrapper extensions, CLI and server binaries'
-	@echo	'  - install-server - install server binaries only without running tests'
+	@echo	'  - install-server - install the server and CLI without running tests'
 	@echo	'  - stage - install external table and foreign data wrapper extensions, CLI, and server binaries into build/stage/pxf directory'
 	@echo	'  - tar - bundle external table and foreign data wrapper extensions, CLI, and server into a single tarball'
 	@echo	'  - rpm - create PXF RPM package'
