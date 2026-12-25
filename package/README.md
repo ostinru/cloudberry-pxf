@@ -1,11 +1,11 @@
 PXF Packaging
 ============
 
-Apache Cloudberry PXF (Platform Extension Framework) consists of 3 groups of artifacts, each developed using a different underlying technology:
+Apache Cloudberry PXF (Platform Extension Framework) packages three components.
 
-* Apache Cloudberry extensions -- written in C; when built, produces the `pxf` (external table) and `pxf_fdw` (foreign data wrapper) libraries and extension files
-* PXF Server -- written in Java; when built, produces a `pxf.war` file, Tomcat server, dependent JAR files, templates and scripts
-* Script Cluster Plugin -- written in Go; when built, produces a `pxf-cli` executable
+* The Apache Cloudberry extensions are written in C and include the `pxf` external table library, the `pxf_fdw` foreign data wrapper library, and their extension files.
+* The Java server includes a Spring Boot application JAR with embedded Tomcat, configuration templates, and scripts.
+* The [PXF CLI](../cli/README.md) is written in Go and provides the `pxf-cli` executable for cluster commands and local health checks.
 
 The PXF build system can create an RPM package on CentOS platform and a DEB package on Ubuntu platform,
 respectively. PXF compiles against and generates packages for Apache Cloudberry.

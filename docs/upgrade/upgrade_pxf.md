@@ -76,6 +76,18 @@ After you install the new version of PXF, perform the following procedure:
 
 1. Review the [CHANGELOG](/releases) for the release you are upgrading to. If a release introduces new configuration properties or changes default behavior, update the affected `pxf-site.xml`, `pxf-application.properties`, or related files in `$PXF_BASE` accordingly.
 
+1. When upgrading from Spring Boot 3 to Spring Boot 4, check `$PXF_BASE/conf/pxf-application.properties` for custom error response settings. Rename any of the following keys you have set and keep their values. If you use the PXF defaults, skip this step.
+
+    | Spring Boot 3 | Spring Boot 4 |
+    | --- | --- |
+    | `server.error.include-message` | `spring.web.error.include-message` |
+    | `server.error.include-stacktrace` | `spring.web.error.include-stacktrace` |
+    | `server.error.include-exception` | `spring.web.error.include-exception` |
+
+    Spring Boot 4 ignores the old keys. For example, if you previously disabled stack traces with `server.error.include-stacktrace=never`, use `spring.web.error.include-stacktrace=never` to keep them disabled.
+
+1. If you send more than 1,000 query or form parameters in a single HTTP request, review `server.tomcat.max-parameter-count` in `$PXF_BASE/conf/pxf-application.properties`. The default drops from 10,000 in Spring Boot 3.5 to 1,000 in Spring Boot 4.2. The separate PXF limit of 30,000 HTTP headers is unchanged.
+
 1. If you are upgrading from a PXF version that uses Hadoop 2, check `dfs.datanode.socket.write.timeout` in each copied `hdfs-site.xml`. With Hadoop 3.3.6, a value of `0` can cause HDFS writes to fail while waiting for DataNode acknowledgements. Set a positive timeout, such as `60000` milliseconds.
 
 1. Synchronize the PXF configuration from the coordinator host to the standby coordinator host and each Apache Cloudberry segment host. For example:
