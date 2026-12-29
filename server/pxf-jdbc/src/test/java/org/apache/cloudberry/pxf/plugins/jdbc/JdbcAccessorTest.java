@@ -1,6 +1,9 @@
 package org.apache.cloudberry.pxf.plugins.jdbc;
 
 import org.apache.hadoop.conf.Configuration;
+import org.apache.cloudberry.pxf.api.OneField;
+import org.apache.cloudberry.pxf.api.OneRow;
+import org.apache.cloudberry.pxf.api.io.DataType;
 import org.apache.cloudberry.pxf.api.error.PxfRuntimeException;
 import org.apache.cloudberry.pxf.api.model.RequestContext;
 import org.apache.cloudberry.pxf.api.security.SecureLogin;
@@ -26,9 +29,11 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
@@ -78,6 +83,70 @@ public class JdbcAccessorTest {
 
         configuration.set("jdbc.driver", "org.apache.cloudberry.pxf.plugins.jdbc.FakeJdbcDriver");
         configuration.set("jdbc.url", "test-url");
+    }
+
+    @Test
+    void pooledWriteFlushesPartialBatchOnce() throws Exception {
+        openForWrite(2);
+        accessor.writeNextObject(row(1));
+        accessor.writeNextObject(row(2));
+        accessor.writeNextObject(row(3));
+        accessor.closeForWrite();
+
+        verify(mockPreparedStatement, times(3)).addBatch();
+        verify(mockPreparedStatement, times(2)).executeBatch();
+        verify(mockConnection, times(3)).close();
+    }
+
+    @Test
+    void failedBatchPreventsPartialBatchFromBeingWritten() throws Exception {
+        openForWrite(2);
+        SQLException failure = new SQLException("batch failed");
+        when(mockPreparedStatement.executeBatch()).thenThrow(failure);
+        accessor.writeNextObject(row(1));
+        accessor.writeNextObject(row(2));
+        accessor.writeNextObject(row(3));
+
+        assertSame(failure, assertThrows(SQLException.class, accessor::closeForWrite));
+        verify(mockPreparedStatement, never()).setInt(1, 3);
+        verify(mockConnection, times(2)).close();
+    }
+
+    @Test
+    void abortDiscardsPartialBatch() throws Exception {
+        openForWrite(2);
+        accessor.writeNextObject(row(1));
+        accessor.abortWrite();
+        accessor.abortWrite();
+
+        verify(mockPreparedStatement, never()).executeBatch();
+        verify(mockConnection).close();
+    }
+
+    @Test
+    void singleWriterExecutesBatchSynchronously() throws Exception {
+        openForWrite(1);
+        accessor.writeNextObject(row(1));
+        accessor.writeNextObject(row(2));
+        verify(mockPreparedStatement).executeBatch();
+        accessor.closeForWrite();
+        verify(mockConnection).close();
+    }
+
+    private OneRow row(int id) {
+        return new OneRow(List.of(new OneField(DataType.INTEGER.getOID(), id)));
+    }
+
+    private void openForWrite(int poolSize) throws SQLException {
+        wireMocksForReadWithPrepareStatement();
+        when(mockMetaData.supportsBatchUpdates()).thenReturn(true);
+        when(mockPreparedStatement.getConnection()).thenReturn(mockConnection);
+        context.setRequestType(RequestContext.RequestType.WRITE_BRIDGE);
+        configuration.setInt("jdbc.statement.batchSize", 2);
+        context.addOption("POOL_SIZE", Integer.toString(poolSize));
+        accessor.setRequestContext(context);
+        accessor.afterPropertiesSet();
+        accessor.openForWrite();
     }
 
     @Test
