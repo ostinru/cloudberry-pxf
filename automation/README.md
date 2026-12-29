@@ -1,7 +1,7 @@
 # Pxf Automation
 
 Contains all the PXF automation tests for the various functionalities of PXF.
-The automation framework uses TestNg APIs and tools to complete automatic testing for PXF. Compiling and running TestNg test cases being used via maven.
+The TestNG suite uses the same Gradle wrapper as the server (`../server/gradlew`). Both builds share the dependency cache in `GRADLE_USER_HOME` (by default `~/.gradle`).
 The Automation framework also exposes simple APIs for performing actions on services including GPDB, PXF, HDFS, HBase and Hive or to use utilities such data comparison, reading and writing files , using tools such pxf_regress for query analysis and more.
 
 ## Dependencies
@@ -217,7 +217,7 @@ Automation logs are generated in `automation_logs/`, grouped by test class.
 In every `<class>` directory, there will be files according to the following format: `<time-stamp>_<ran method name>.log`
 <img src="images/72680961.png" class="confluence-embedded-image confluence-content-image-border" width="454" height="598" />
 
-TestNg report will be generated into target/surefire-reports
+Gradle writes JUnit XML reports to `target/surefire-reports`.
 <img src="images/68125531.png" class="confluence-embedded-image confluence-content-image-border" width="1084" height="612" />
 
 ## IDE Setup (IntelliJ) and Automation Debugging

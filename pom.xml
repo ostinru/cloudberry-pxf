@@ -357,7 +357,6 @@
             <exclude>automation/pxf_regress/global_init_file</exclude>
             <exclude>automation/pxf_regress/README.md</exclude>
             <exclude>automation/pxf_regress/main.go</exclude>
-            <exclude>automation/pom.xml</exclude>
             <exclude>automation/README.md</exclude>
             <exclude>automation/README.Linux.md</exclude>
             <exclude>automation/sqlrepo/features/reader/multi_block/expected/**</exclude>

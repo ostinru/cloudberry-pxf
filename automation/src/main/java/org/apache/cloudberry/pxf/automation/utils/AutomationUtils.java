@@ -27,7 +27,7 @@ import java.nio.file.Path;
  */
 public final class AutomationUtils {
 
-    private static final String REPO_MARKER = "automation/pom.xml";
+    private static final String REPO_MARKER = "automation/build.gradle";
     private static final int MAX_PARENT_HOPS = 6;
 
     private AutomationUtils() {
@@ -35,7 +35,7 @@ public final class AutomationUtils {
 
     /**
      * Walks upward from {@code user.dir} looking for the cloudberry-pxf repo
-     * root (identified by the {@code automation/pom.xml} marker). Used by code
+     * root (identified by the {@code automation/build.gradle} marker). Used by code
      * that needs to read resources from the working tree at runtime.
      *
      * @throws IllegalStateException if the marker is not found within a handful

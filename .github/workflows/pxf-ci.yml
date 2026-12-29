@@ -551,22 +551,17 @@ jobs:
         tar xzf /tmp/cloudberry-source.tar.gz
         chmod -R u+rwX,go+rX cloudberry
 
-    - name: Restore Maven cache
-      id: cache-mvn
+    - name: Restore Gradle dependency cache
+      id: cache-gradle
       uses: actions/cache/restore@v4
       with:
-        path: .m2
-        key: mvn-container-${{ hashFiles('cloudberry-pxf/automation/pom.xml') }}
+        path: .gradle/caches/modules-2
+        key: gradle-container-${{ hashFiles('cloudberry-pxf/automation/build.gradle', 'cloudberry-pxf/server/**/build.gradle', 'cloudberry-pxf/server/gradle.properties', 'cloudberry-pxf/server/gradle/wrapper/gradle-wrapper.properties') }}
         restore-keys: |
-          mvn-container-
+          gradle-container-
 
-    - name: Prepare Maven cache dir
-      run: |
-        mkdir -p .m2
-        # docker-compose mounts .m2 into container as /home/gpadmin/.m2;
-        # chmod so gpadmin (uid inside container) can write regardless of
-        # host-side uid mismatch.
-        chmod -R a+rwX .m2 || true
+    - name: Prepare Gradle dependency cache dir
+      run: mkdir -p .gradle/caches/modules-2
 
     - name: Start Services
       id: start_services
@@ -576,7 +571,7 @@ jobs:
         COMPOSE_PROFILES=${{ matrix.test_group == 'iceberg' && 'iceberg' || '' }} \
           docker compose -f ci/docker/pxf-cbdb-dev/ubuntu/docker-compose.yml up -d
         docker exec pxf-cbdb-dev sudo chown -R gpadmin:gpadmin /home/gpadmin/workspace/cloudberry
-        docker exec pxf-cbdb-dev sudo chown -R gpadmin:gpadmin /home/gpadmin/.m2
+        docker exec pxf-cbdb-dev sudo chown -R gpadmin:gpadmin /home/gpadmin/.gradle
         docker cp /tmp/*.deb pxf-cbdb-dev:/tmp/
         docker exec pxf-cbdb-dev sudo chown gpadmin:gpadmin /tmp/*.deb
         docker exec pxf-cbdb-dev bash -lc "cd /home/gpadmin/workspace/cloudberry-pxf && ./ci/docker/pxf-cbdb-dev/common/script/entrypoint.sh"
@@ -607,7 +602,7 @@ jobs:
         docker exec pxf-cbdb-dev bash -c "cp -r /usr/local/pxf/logs/* /tmp/pxf-logs/ 2>/dev/null || true" || true
         docker cp pxf-cbdb-dev:/tmp/pxf-logs artifacts/logs/ 2>/dev/null || true
         
-        # Parse surefire reports for automation tests
+        # Parse JUnit XML reports for automation tests
         if [[ "$TEST_GROUP" != "cli" && "$TEST_GROUP" != "server" ]]; then
           for xml in cloudberry-pxf/automation/target/surefire-reports/TEST-*.xml; do
             if [ -f "$xml" ]; then
@@ -646,14 +641,14 @@ jobs:
         cd cloudberry-pxf
         docker compose -f ci/docker/pxf-cbdb-dev/ubuntu/docker-compose.yml down -v || true
 
-    - name: Save Maven cache
+    - name: Save Gradle dependency cache
       # Save on every branch so PRs also benefit on rerun; scoped per branch
       # by GHA automatically. Only save if we didn't already have the exact key.
-      if: always() && steps.cache-mvn.outputs.cache-hit != 'true'
+      if: always() && steps.cache-gradle.outputs.cache-hit != 'true'
       uses: actions/cache/save@v4
       with:
-        path: .m2
-        key: mvn-container-${{ hashFiles('cloudberry-pxf/automation/pom.xml') }}
+        path: .gradle/caches/modules-2
+        key: ${{ steps.cache-gradle.outputs.cache-primary-key }}
 
     - name: Upload test artifacts
       if: always()
@@ -744,19 +739,17 @@ jobs:
         tar xzf /tmp/cloudberry-source-rocky9-cb2.tar.gz
         chmod -R u+rwX,go+rX cloudberry
 
-    - name: Restore Maven cache
-      id: cache-mvn
+    - name: Restore Gradle dependency cache
+      id: cache-gradle
       uses: actions/cache/restore@v4
       with:
-        path: .m2
-        key: mvn-container-${{ hashFiles('cloudberry-pxf/automation/pom.xml') }}
+        path: .gradle/caches/modules-2
+        key: gradle-container-${{ hashFiles('cloudberry-pxf/automation/build.gradle', 'cloudberry-pxf/server/**/build.gradle', 'cloudberry-pxf/server/gradle.properties', 'cloudberry-pxf/server/gradle/wrapper/gradle-wrapper.properties') }}
         restore-keys: |
-          mvn-container-
+          gradle-container-
 
-    - name: Prepare Maven cache dir
-      run: |
-        mkdir -p .m2
-        chmod -R a+rwX .m2 || true
+    - name: Prepare Gradle dependency cache dir
+      run: mkdir -p .gradle/caches/modules-2
 
     - name: Start Services
       id: start_services
@@ -766,7 +759,7 @@ jobs:
         COMPOSE_PROFILES=${{ matrix.test_group == 'iceberg' && 'iceberg' || '' }} \
           docker compose -f ci/docker/pxf-cbdb-dev/rocky9/docker-compose.yml up -d
         docker exec pxf-cbdb-dev sudo chown -R gpadmin:gpadmin /home/gpadmin/workspace/cloudberry
-        docker exec pxf-cbdb-dev sudo chown -R gpadmin:gpadmin /home/gpadmin/.m2
+        docker exec pxf-cbdb-dev sudo chown -R gpadmin:gpadmin /home/gpadmin/.gradle
         docker cp /tmp/*.rpm pxf-cbdb-dev:/tmp/
         docker cp /tmp/cloudberry-build.ref pxf-cbdb-dev:/tmp/
         docker cp /tmp/cloudberry-build.sha pxf-cbdb-dev:/tmp/
@@ -800,7 +793,7 @@ jobs:
         docker exec pxf-cbdb-dev bash -c "cp -r /usr/local/pxf/logs/* /tmp/pxf-logs/ 2>/dev/null || true" || true
         docker cp pxf-cbdb-dev:/tmp/pxf-logs artifacts/logs/ 2>/dev/null || true
 
-        # Parse surefire reports for automation tests
+        # Parse JUnit XML reports for automation tests
         if [[ "$TEST_GROUP" != "cli" && "$TEST_GROUP" != "server" ]]; then
           for xml in cloudberry-pxf/automation/target/surefire-reports/TEST-*.xml; do
             if [ -f "$xml" ]; then
@@ -839,12 +832,12 @@ jobs:
         cd cloudberry-pxf
         docker compose -f ci/docker/pxf-cbdb-dev/rocky9/docker-compose.yml down -v || true
 
-    - name: Save Maven cache
-      if: always() && steps.cache-mvn.outputs.cache-hit != 'true'
+    - name: Save Gradle dependency cache
+      if: always() && steps.cache-gradle.outputs.cache-hit != 'true'
       uses: actions/cache/save@v4
       with:
-        path: .m2
-        key: mvn-container-${{ hashFiles('cloudberry-pxf/automation/pom.xml') }}
+        path: .gradle/caches/modules-2
+        key: ${{ steps.cache-gradle.outputs.cache-primary-key }}
 
     - name: Upload test artifacts
       if: always()
@@ -936,19 +929,17 @@ jobs:
         tar xzf /tmp/cloudberry-source-rocky10.tar.gz
         chmod -R u+rwX,go+rX cloudberry
 
-    - name: Restore Maven cache
-      id: cache-mvn
+    - name: Restore Gradle dependency cache
+      id: cache-gradle
       uses: actions/cache/restore@v4
       with:
-        path: .m2
-        key: mvn-container-${{ hashFiles('cloudberry-pxf/automation/pom.xml') }}
+        path: .gradle/caches/modules-2
+        key: gradle-container-${{ hashFiles('cloudberry-pxf/automation/build.gradle', 'cloudberry-pxf/server/**/build.gradle', 'cloudberry-pxf/server/gradle.properties', 'cloudberry-pxf/server/gradle/wrapper/gradle-wrapper.properties') }}
         restore-keys: |
-          mvn-container-
+          gradle-container-
 
-    - name: Prepare Maven cache dir
-      run: |
-        mkdir -p .m2
-        chmod -R a+rwX .m2 || true
+    - name: Prepare Gradle dependency cache dir
+      run: mkdir -p .gradle/caches/modules-2
 
     - name: Start Services
       id: start_services
@@ -958,7 +949,7 @@ jobs:
         COMPOSE_PROFILES=${{ matrix.test_group == 'iceberg' && 'iceberg' || '' }} \
           docker compose -f ci/docker/pxf-cbdb-dev/rocky10/docker-compose.yml up -d
         docker exec pxf-cbdb-dev sudo chown -R gpadmin:gpadmin /home/gpadmin/workspace/cloudberry
-        docker exec pxf-cbdb-dev sudo chown -R gpadmin:gpadmin /home/gpadmin/.m2
+        docker exec pxf-cbdb-dev sudo chown -R gpadmin:gpadmin /home/gpadmin/.gradle
         docker cp /tmp/*.rpm pxf-cbdb-dev:/tmp/
         docker exec pxf-cbdb-dev sudo chown gpadmin:gpadmin /tmp/*.rpm
         docker exec pxf-cbdb-dev bash -lc "cd /home/gpadmin/workspace/cloudberry-pxf && ./ci/docker/pxf-cbdb-dev/common/script/entrypoint.sh"
@@ -989,7 +980,7 @@ jobs:
         docker exec pxf-cbdb-dev bash -c "cp -r /usr/local/pxf/logs/* /tmp/pxf-logs/ 2>/dev/null || true" || true
         docker cp pxf-cbdb-dev:/tmp/pxf-logs artifacts/logs/ 2>/dev/null || true
 
-        # Parse surefire reports for automation tests
+        # Parse JUnit XML reports for automation tests
         if [[ "$TEST_GROUP" != "cli" && "$TEST_GROUP" != "server" ]]; then
           for xml in cloudberry-pxf/automation/target/surefire-reports/TEST-*.xml; do
             if [ -f "$xml" ]; then
@@ -1028,12 +1019,12 @@ jobs:
         cd cloudberry-pxf
         docker compose -f ci/docker/pxf-cbdb-dev/rocky10/docker-compose.yml down -v || true
 
-    - name: Save Maven cache
-      if: always() && steps.cache-mvn.outputs.cache-hit != 'true'
+    - name: Save Gradle dependency cache
+      if: always() && steps.cache-gradle.outputs.cache-hit != 'true'
       uses: actions/cache/save@v4
       with:
-        path: .m2
-        key: mvn-container-${{ hashFiles('cloudberry-pxf/automation/pom.xml') }}
+        path: .gradle/caches/modules-2
+        key: ${{ steps.cache-gradle.outputs.cache-primary-key }}
 
     - name: Upload test artifacts
       if: always()
@@ -1094,14 +1085,14 @@ jobs:
           distribution: temurin
           java-version: ${{ env.JAVA_VERSION }}
 
-      - name: Restore Maven cache (host)
-        id: cache-mvn-host
+      - name: Restore Gradle dependency cache (host)
+        id: cache-gradle-host
         uses: actions/cache/restore@v4
         with:
-          path: ~/.m2/repository
-          key: mvn-host-${{ hashFiles('automation/pom.xml') }}
+          path: ~/.gradle/caches/modules-2
+          key: gradle-host-${{ hashFiles('automation/build.gradle', 'server/**/build.gradle', 'server/gradle.properties', 'server/gradle/wrapper/gradle-wrapper.properties') }}
           restore-keys: |
-            mvn-host-
+            gradle-host-
 
       - name: Restore MSSQL image cache
         if: matrix.tc_group == 'pxf-jdbc'
@@ -1205,12 +1196,12 @@ jobs:
           echo "skipped_count=$SKIPPED" >> $GITHUB_OUTPUT
           echo "Test stats for tc:$TC_GROUP ($TEST_MODE, ${{ matrix.distro }}): total=$TOTAL, passed=$PASSED, failed=$FAILED, skipped=$SKIPPED"
 
-      - name: Save Maven cache (host)
-        if: always() && steps.cache-mvn-host.outputs.cache-hit != 'true'
+      - name: Save Gradle dependency cache (host)
+        if: always() && steps.cache-gradle-host.outputs.cache-hit != 'true'
         uses: actions/cache/save@v4
         with:
-          path: ~/.m2/repository
-          key: mvn-host-${{ hashFiles('automation/pom.xml') }}
+          path: ~/.gradle/caches/modules-2
+          key: ${{ steps.cache-gradle-host.outputs.cache-primary-key }}
 
       - name: Save MSSQL image cache
         if: always() && matrix.tc_group == 'pxf-jdbc' && steps.cache-mssql.outputs.cache-hit != 'true'
