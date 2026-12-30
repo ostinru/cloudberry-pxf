@@ -1,6 +1,5 @@
 package org.apache.cloudberry.pxf.service.spring;
 
-import jakarta.servlet.ServletException;
 import org.apache.cloudberry.pxf.api.configuration.PxfServerProperties;
 import org.apache.cloudberry.pxf.api.error.PxfRuntimeException;
 import org.apache.commons.lang.StringUtils;
@@ -106,9 +105,8 @@ public class PxfErrorAttributes extends DefaultErrorAttributes {
     }
 
     /**
-     * Get the exception to report. If there is a PxfRuntimeException as the
-     * cause, report it. Otherwise bubble up exceptions that are of type
-     * {@link BeanCreationException} or {@link ServletException}
+     * Report the first nested {@link PxfRuntimeException} if present.
+     * Otherwise unwrap only {@link BeanCreationException} instances.
      *
      * @param exception the original exception
      * @return the exception to report
@@ -126,8 +124,7 @@ public class PxfErrorAttributes extends DefaultErrorAttributes {
                 break;
             }
 
-            if (exception instanceof BeanCreationException ||
-                    exception instanceof ServletException) {
+            if (exception instanceof BeanCreationException) {
                 // Unwrap exception
                 exceptionToReport = exception.getCause();
             }
