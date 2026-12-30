@@ -7,12 +7,14 @@ import org.apache.cloudberry.pxf.service.RequestParser;
 import org.apache.cloudberry.pxf.service.controller.ReadService;
 import org.apache.cloudberry.pxf.service.controller.WriteService;
 import org.junit.jupiter.api.Test;
-import org.mockito.Mock;
+import org.mockito.Mockito;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.boot.test.context.TestConfiguration;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.boot.web.server.autoconfigure.ServerProperties;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Bean;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.util.MultiValueMap;
@@ -28,23 +30,23 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+@EnableConfigurationProperties(ServerProperties.class)
 @WebMvcTest({PxfReadResource.class, PxfWriteResource.class})
 public class PxfResourceIT {
 
     @Autowired
     private MockMvc mvc;
 
-    @MockBean
+    @MockitoBean
     private RequestParser<MultiValueMap<String, String>> mockParser;
 
-    @MockBean
+    @MockitoBean
     private WriteService mockWriteService;
 
-    @MockBean
+    @MockitoBean
     private HttpHeaderDecoder mockHttpHeaderDecoder;
 
-    @Mock
-    private RequestContext mockContext;
+    private final RequestContext mockContext = Mockito.mock(RequestContext.class);
 
     @Test
     public void testReadEndpoint() throws Exception {

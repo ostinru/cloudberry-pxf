@@ -72,7 +72,7 @@ public class PXFCloudberryContainer extends GenericContainer<PXFCloudberryContai
     private static final String CONTAINER_SCRIPT_DIR =
             CONTAINER_REPO_DIR + "/automation/src/main/resources/testcontainers/pxf-cbdb/script";
 
-    /* files required by `server`/`fdw`/`external-table` Makefiles. */
+    /* Files required by the Makefiles in the copied directories. */
     private static final String[] HOST_ROOT_FILES = {"version", "api_version", "common.mk"};
 
     private static final Network network = Network.newNetwork();
@@ -105,6 +105,9 @@ public class PXFCloudberryContainer extends GenericContainer<PXFCloudberryContai
             .withCopyToContainer(
                     MountableFile.forHostPath(root.resolve("fdw").toString()),
                     CONTAINER_REPO_DIR + "/fdw")
+            .withCopyToContainer(
+                    MountableFile.forHostPath(root.resolve("cli").toString()),
+                    CONTAINER_REPO_DIR + "/cli")
             .withCopyToContainer(
                     MountableFile.forHostPath(root.resolve("server").toString()),
                     CONTAINER_REPO_DIR + "/server")

@@ -1,9 +1,9 @@
 package cmd
 
 import (
+	"fmt"
 	"os"
-
-	"github.com/apache/cloudberry-go-libs/gplog"
+	"strings"
 
 	"github.com/spf13/cobra"
 )
@@ -24,21 +24,45 @@ func Execute() {
 	}
 }
 
-func init() {
-	// InitializeLogging must be called before we attempt to log with gplog.
-	gplog.InitializeLogging("pxf_cli", "")
-	gplog.SetLogPrefixFunc(func(s string) string {
-		return ""
-	})
+// Host commands are invoked directly, while the pxf script exposes cluster commands.
+func invocation(line string) string {
+	return strings.Replace(line, "pxf host", "pxf-cli host", 1)
+}
 
+// Cobra skips argument validation on commands without a Run or RunE function.
+func showGroupHelp(cmd *cobra.Command, args []string) error {
+	if len(args) == 0 || (len(args) == 1 && args[0] == "help") {
+		return cmd.Help()
+	}
+	return fmt.Errorf("unknown command %q for %q", args[0], invocation(cmd.CommandPath()))
+}
+
+func usageLine(cmd *cobra.Command) string {
+	if !cmd.HasParent() {
+		var lines []string
+		for _, group := range cmd.Commands() {
+			if group.IsAvailableCommand() {
+				lines = append(lines, usageLine(group))
+			}
+		}
+		return strings.Join(lines, "\n       ")
+	}
+	if cmd.HasAvailableSubCommands() {
+		return invocation(cmd.CommandPath()) + " <command>"
+	}
+	return invocation(cmd.UseLine())
+}
+
+func init() {
 	rootCmd.SetHelpCommand(&cobra.Command{
 		Use:    "no-help",
 		Hidden: true,
 	})
 	rootCmd.SetVersionTemplate(`{{printf "PXF version %s" .Version}}
 `)
-	rootCmd.SetUsageTemplate(`Usage: pxf cluster <command>
-       pxf cluster {-h | --help}{{if .HasAvailableSubCommands}}
+	cobra.AddTemplateFunc("pxfCommand", invocation)
+	cobra.AddTemplateFunc("pxfUsage", usageLine)
+	rootCmd.SetUsageTemplate(`Usage: {{pxfUsage .}}{{if .HasAvailableSubCommands}}
 
 List of Commands:{{range .Commands}}{{if (or .IsAvailableCommand (eq .Name "help"))}}
   {{rpad .Name .NamePadding }} {{.Short}}{{end}}{{end}}{{end}}{{if .HasAvailableLocalFlags}}
@@ -52,7 +76,7 @@ Global Flags:
 Additional help topics:{{range .Commands}}{{if .IsAdditionalHelpTopicCommand}}
   {{rpad .CommandPath .CommandPathPadding}} {{.Short}}{{end}}{{end}}{{end}}{{if .HasAvailableSubCommands}}
 
-Use "{{.CommandPath}} [command] --help" for more information about a command.{{end}}
+Use "{{if .HasParent}}{{pxfCommand .CommandPath}}{{else}}pxf-cli{{end}} [command] --help" for more information about a command.{{end}}
 
 `)
 	// Cobra also supports local flags, which will only run

@@ -29,7 +29,7 @@ elif [ -d /usr/lib/jvm/java-17-openjdk-arm64 ]; then
 else
   JAVA_HOME=${JAVA_HOME:-/usr/lib/jvm/java-17-openjdk}
 fi
-export PATH=$JAVA_HOME/bin:$PATH
+export PATH=$JAVA_HOME/bin:/usr/local/go/bin:$PATH
 export GPHOME=/usr/local/cloudberry-db
 source /usr/local/cloudberry-db/cloudberry-env.sh
 export PATH=$GPHOME/bin:$PATH

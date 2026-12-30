@@ -91,8 +91,8 @@ http://localhost:5888/actuator/health
 
 Sample output:
 
-``` pre
-{"status":"UP","groups":["liveness","readiness"]}
+```json
+{"groups":["liveness","readiness"],"status":"UP"}
 ```
 
 ### Examining PXF Metrics
@@ -108,10 +108,10 @@ PXF also exposes metrics that are specific to its processing, including:
 | pxf.records.received  | The number of records that PXF received from Apache Cloudberry. |
 | pxf.bytes.sent  | The number of bytes that PXF sent to Apache Cloudberry. |
 | pxf.bytes.received  | The number of bytes that PXF received from Apache Cloudberry. |
-| http.server.requests | Standard metric augmented with PXF tags. |
+| http.server.requests | Count and timing of completed HTTP requests, with PXF tags. |
+| http.server.requests.active | Number of HTTP requests currently in progress and how long they have been running. |
 
-
-The information that PXF returns when you query a metric is the aggregate data collected since the last (re)start of the PXF Service.
+To see how many requests are in progress, query `/actuator/metrics/http.server.requests.active` and read the `ACTIVE_TASKS` measurement. The monitoring request itself can contribute to this count. PXF enables this metric by setting `management.metrics.observations.include-active-long-task-timer=true`.
 
 To view a list of all of the metrics (names) available from the PXF Service, query just the `metrics` endpoint:
 

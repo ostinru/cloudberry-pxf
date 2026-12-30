@@ -76,6 +76,16 @@ After you install the new version of PXF, perform the following procedure:
 
 1. Review the [CHANGELOG](/releases) for the release you are upgrading to. If a release introduces new configuration properties or changes default behavior, update the affected `pxf-site.xml`, `pxf-application.properties`, or related files in `$PXF_BASE` accordingly.
 
+1. When upgrading from Cloudberry PXF 2.x to 3.x, check `$PXF_BASE/conf/pxf-application.properties` for the properties below. Rename only the properties you set and keep their values. If you use the defaults, skip this step.
+
+    | Cloudberry PXF 2.x | Cloudberry PXF 3.x |
+    | --- | --- |
+    | `server.error.include-message` | `spring.web.error.include-message` |
+    | `server.error.include-stacktrace` | `spring.web.error.include-stacktrace` |
+    | `server.error.include-exception` | `spring.web.error.include-exception` |
+
+    PXF 3.x ignores the old property names. For example, to keep stack traces disabled, replace `server.error.include-stacktrace=never` with `spring.web.error.include-stacktrace=never`.
+
 1. If you are upgrading from a PXF version that uses Hadoop 2, check `dfs.datanode.socket.write.timeout` in each copied `hdfs-site.xml`. With Hadoop 3.3.6, a value of `0` can cause HDFS writes to fail while waiting for DataNode acknowledgements. Set a positive timeout, such as `60000` milliseconds.
 
 1. Synchronize the PXF configuration from the coordinator host to the standby coordinator host and each Apache Cloudberry segment host. For example:
