@@ -42,11 +42,6 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.SQLTimeoutException;
 import java.sql.Statement;
-import java.util.LinkedList;
-import java.util.List;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
-import java.util.concurrent.Future;
 
 /**
  * JDBC tables accessor
@@ -65,11 +60,10 @@ public class JdbcAccessor extends JdbcBasePlugin implements Accessor {
     private Statement statementRead = null;
     private ResultSet resultSetRead = null;
 
-    private PreparedStatement statementWrite = null;
+    private volatile PreparedStatement statementWrite;
     private WriterCallableFactory writerCallableFactory = null;
     private WriterCallable writerCallable = null;
-    private ExecutorService executorServiceWrite = null;
-    private List<Future<SQLException>> poolTasks = null;
+    private volatile JdbcWritePool writePool;
 
     /**
      * Creates a new instance of the JdbcAccessor
@@ -223,10 +217,7 @@ public class JdbcAccessor extends JdbcBasePlugin implements Accessor {
             poolSize = Runtime.getRuntime().availableProcessors();
             LOG.info("The POOL_SIZE is set to the number of CPUs available ({})", poolSize);
         }
-        if (poolSize > 1) {
-            executorServiceWrite = Executors.newFixedThreadPool(poolSize);
-            poolTasks = new LinkedList<>();
-        }
+        writePool = poolSize > 1 ? new JdbcWritePool(poolSize) : null;
 
         // Setup WriterCallableFactory
         writerCallableFactory = new WriterCallableFactory(this, queryWrite, statementWrite, batchSize, poolSize);
@@ -254,15 +245,14 @@ public class JdbcAccessor extends JdbcBasePlugin implements Accessor {
      */
     @Override
     public boolean writeNextObject(OneRow row) throws Exception {
-        if (writerCallable == null) {
+        if (statementWrite == null || writerCallable == null) {
             throw new IllegalStateException("The JDBC connection was not properly initialized (writerCallable is null)");
         }
 
         writerCallable.supply(row);
         if (writerCallable.isCallRequired()) {
-            if (poolSize > 1) {
-                // Pooling is used. Create new writerCallable
-                poolTasks.add(executorServiceWrite.submit(writerCallable));
+            if (writePool != null) {
+                writePool.submit(writerCallable);
                 writerCallable = writerCallableFactory.get();
             } else {
                 // Pooling is not used, call directly and process potential error
@@ -276,65 +266,43 @@ public class JdbcAccessor extends JdbcBasePlugin implements Accessor {
         return true;
     }
 
-    /**
-     * closeForWrite() implementation
-     *
-     * @throws Exception if it happens in writerCallable.call() or due to runtime errors in thread pool
-     */
     @Override
     public void closeForWrite() throws Exception {
-        if ((statementWrite == null) || (writerCallable == null)) {
+        if (statementWrite == null) {
             return;
         }
-
         try {
-            if (poolSize > 1) {
-                // Process thread pool
-                Exception firstException = null;
-                for (Future<SQLException> task : poolTasks) {
-                    // We need this construction to ensure that we try to close all connections opened by pool threads
-                    try {
-                        SQLException currentSqlException = task.get();
-                        if (currentSqlException != null) {
-                            if (firstException == null) {
-                                firstException = currentSqlException;
-                            }
-                            LOG.error(
-                                    "A SQLException in a pool thread occurred: " + currentSqlException.getClass() + " " + currentSqlException.getMessage()
-                            );
-                        }
-                    } catch (Exception e) {
-                        // This exception must have been caused by some thread execution error. However, there may be other exception (maybe of class SQLException) that happened in one of threads that were not examined yet. That is why we do not modify firstException
-                        if (LOG.isDebugEnabled()) {
-                            LOG.debug(
-                                    "A runtime exception in a thread pool occurred: " + e.getClass() + " " + e.getMessage()
-                            );
-                        }
-                    }
-                }
-                try {
-                    executorServiceWrite.shutdown();
-                    executorServiceWrite.shutdownNow();
-                } catch (Exception e) {
-                    if (LOG.isDebugEnabled()) {
-                        LOG.debug("executorServiceWrite.shutdown() or .shutdownNow() threw an exception: " + e.getClass() + " " + e.getMessage());
-                    }
-                }
-                if (firstException != null) {
-                    throw firstException;
-                }
+            if (writePool != null) {
+                writePool.finish();
             }
-
-            // Send data that is left
-            SQLException e = writerCallable.call();
-            if (e != null) {
-                throw e;
+            // Flush the partial batch only after all full batches succeeded.
+            if (statementWrite != null && writerCallable != null) {
+                SQLException error = writerCallable.call();
+                if (error != null) {
+                    throw error;
+                }
             }
         } finally {
-            closeStatementAndConnection(statementWrite);
+            closeWriteResources();
         }
     }
 
+    @Override
+    public void abortWrite() throws SQLException {
+        // A failed or cancelled write must not flush the batch awaiting submission.
+        closeWriteResources();
+    }
+
+    private synchronized void closeWriteResources() throws SQLException {
+        if (writePool != null) {
+            writePool.close();
+        }
+        if (statementWrite != null) {
+            PreparedStatement statement = statementWrite;
+            statementWrite = null;
+            closeStatementAndConnection(statement);
+        }
+    }
 
     /**
      * Gets the text of the query by reading the file from the server configuration directory. The name of the file

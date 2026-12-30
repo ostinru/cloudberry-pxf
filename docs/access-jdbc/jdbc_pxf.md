@@ -158,6 +158,8 @@ The PXF JDBC connector can further increase write performance by processing `INS
 
 Consider using batching together with a thread pool. When used together, each thread receives and processes one complete batch of data. If you use a thread pool without batching, each thread in the pool receives exactly one tuple.
 
+With thread pooling enabled, each write request can have up to `POOL_SIZE` batches in progress and one additional batch being filled. When all workers are busy and the additional batch is full, PXF waits for any worker to finish before accepting more rows. For example, `POOL_SIZE=4` and `BATCH_SIZE=1000` allow up to 5000 rows across these batches per request. Memory use also depends on row size and the number of concurrent requests.
+
 The JDBC connector returns an error when any thread in the thread pool fails. Be aware that if an `INSERT` operation fails, some data may be written to the external database table.
 
 To deactivate or activate a thread pool and set the pool size, create the PXF external table with a `POOL_SIZE` setting as follows:
